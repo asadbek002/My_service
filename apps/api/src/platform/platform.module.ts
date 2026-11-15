@@ -99,6 +99,9 @@ class ExtendDto {
 }
 class BlockDto { @IsString() @Length(1,300) reason!: string; }
 class NoteDto { @IsString() @MaxLength(2000) note!: string; }
+/** The platform's Eskiz balance, kept for a few minutes (Platforma → SMS). */
+let eskizBalance: { value: number; at: number } | null = null;
+
 class SmsControlDto {
   @IsOptional() @IsBoolean() enabled?: boolean;
   /** Hard monthly cap on platform SMS; null removes it. */
@@ -355,7 +358,13 @@ class PlatformController {
     const used = (org: string, metric: string) => usage.find(u => u.organizationId === org && u.metric === metric)?.quantity ?? 0;
     const ownIds = new Set(own.filter(o => (o.value as { mode?: string } | null)?.mode === 'own').map(o => o.organizationId));
     let balance: number | null = null;
-    if (process.env.SMS_PROVIDER === 'eskiz' && process.env.SMS_API_KEY) { try { balance = (await platformEskiz().getUserLimit()).balance; } catch { balance = null; } }
+    if (process.env.SMS_PROVIDER === 'eskiz' && process.env.SMS_API_KEY) {
+      // Eskiz answers in about a second: its balance is kept for 5 minutes.
+      if (!eskizBalance || Date.now() - eskizBalance.at > 5 * 60_000) {
+        try { eskizBalance = { value: (await platformEskiz().getUserLimit()).balance, at: Date.now() }; } catch { eskizBalance = null; }
+      }
+      balance = eskizBalance?.value ?? null;
+    }
     const rows = orgs.map(o => ({
       id: o.id, name: o.name, blocked: !!o.blockedAt, ownAccount: ownIds.has(o.id),
       plan: o.subscription?.plan.name ?? null, planSms: !!(o.subscription?.plan.features as Record<string, unknown> | null)?.sms,

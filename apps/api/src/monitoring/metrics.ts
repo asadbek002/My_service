@@ -139,7 +139,9 @@ export class Metrics implements OnModuleDestroy {
       const n = Number(h.n ?? 0);
       return { hour: hour.slice(11) + ':00', n, err: Number(h.err ?? 0), avg: n ? Math.round(Number(h.ms ?? 0) / n) : 0 };
     });
-    const share = (k: 'b50' | 'b200' | 'b1000' | 'bmax') => total.n ? Math.round(total[k] / total.n * 1000) / 10 : 0;
+    // Shares of all requests, to one decimal (summing rounded shares gave 99.30000000000001).
+    const pctOf = (count: number) => total.n ? Math.round(count / total.n * 1000) / 10 : 0;
+    const share = (k: 'b50' | 'b200' | 'b1000' | 'bmax') => pctOf(total[k]);
     const routeList = Object.entries(routes).map(([route, r]) => ({ route, n: r.n, avg: Math.round(r.ms / r.n) }));
 
     // Active users and services: today, the last 7 and 30 days (PFCOUNT of several days is their union), per day for 30 days.
@@ -169,7 +171,7 @@ export class Metrics implements OnModuleDestroy {
     return {
       hours: perHour,
       total: { requests: total.n, errors: total.err, errorRate: total.n ? Math.round(total.err / total.n * 1000) / 10 : 0, avgMs: total.n ? Math.round(total.ms / total.n) : 0,
-        perMinute: Math.round(total.n / (hours * 60) * 10) / 10, under50: share('b50'), under200: share('b50') + share('b200'), under1000: share('b50') + share('b200') + share('b1000'), over1000: share('bmax') },
+        perMinute: Math.round(total.n / (hours * 60) * 10) / 10, under50: share('b50'), under200: pctOf(total.b50 + total.b200), under1000: pctOf(total.b50 + total.b200 + total.b1000), over1000: share('bmax') },
       // Telegram's calls to our webhooks wait for the bot's replies to reach Telegram: nobody waits on them.
       slowest: routeList.filter(r => r.n >= 3 && !r.route.includes('/telegram/')).sort((a, b) => b.avg - a.avg).slice(0, 8),
       busiest: [...routeList].sort((a, b) => b.n - a.n).slice(0, 8),
