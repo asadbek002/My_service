@@ -28,7 +28,7 @@ export default function CustomerPage() {
   const { id } = useParams<{ id: string }>();
   const { data: me } = useMe();
   const { data: brand } = useBranding();
-  const { data: c, error, isLoading } = useQuery({ queryKey: ['customers', id], queryFn: () => api<CustomerDetail>('/customers/' + id) });
+  const { data: c, error, isLoading } = useQuery({ queryKey: ['customers', id], queryFn: () => api<CustomerDetail>('/customers/' + id), staleTime: 10_000 });
   const [pdfState, setPdfState] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');

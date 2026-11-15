@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Flame, Truck } from 'lucide-react';
 import { COURIERS, dateTime, daysSince, deviceName, fullName, money } from '../lib/format';
 import { paidOf, type Order } from '../lib/queries';
@@ -6,6 +5,7 @@ import { cn } from '../lib/utils';
 import { useCurrentBranch } from '../lib/branches';
 import { StatusBadge, statusLabel } from './ui/status-badge';
 import { LATE_AFTER, Ruler, rulerKind } from './ui/ruler';
+import { ItemLink } from './item-link';
 
 const STATE_INK: Record<string, string> = { qabul: 'text-st-qabul-ink', tamir: 'text-st-tamir-ink', tayyor: 'text-st-tayyor-ink' };
 
@@ -24,7 +24,7 @@ export function OrderCard({ order, flat }: { order: Order; flat?: boolean }) {
   // Urgent work stands out until the device is handed over.
   const urgent = !!order.urgent && ['RECEIVED', 'IN_REPAIR', 'READY'].includes(order.status);
   return (
-    <Link href={`/orders/${order.id}`} className={cn('block px-4 py-3.5 transition-colors active:bg-paper', urgent ? 'border-l-4 border-l-red-600 bg-red-50 hover:bg-red-100/70' : 'bg-white', flat ? (urgent ? '' : 'hover:bg-[#F3F7F6]') : 'rounded-xl border hover:border-ink/30')}>
+    <ItemLink href={`/orders/${order.id}`} className={cn('block px-4 py-3.5 transition-colors active:bg-paper', urgent ? 'border-l-4 border-l-red-600 bg-red-50 hover:bg-red-100/70' : 'bg-white', flat ? (urgent ? '' : 'hover:bg-[#F3F7F6]') : 'rounded-xl border hover:border-ink/30')}>
       {(urgent || order.intake === 'POST') && (
         <div className="mb-1.5 flex flex-wrap gap-1.5">
           {urgent && <span className="inline-flex items-center gap-1 rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"><Flame className="h-3 w-3" />Shoshilinch</span>}
@@ -53,7 +53,7 @@ export function OrderCard({ order, flat }: { order: Order; flat?: boolean }) {
           <span className="flex items-center gap-2"><StatusBadge status={order.status} /><span className="text-xs text-mute">{dateTime(order.createdAt)}</span></span>
         )}
       </div>
-    </Link>
+    </ItemLink>
   );
 }
 

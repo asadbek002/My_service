@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from './api';
+import { api, fetchMe } from './api';
 import { useCurrentBranch, withBranch } from './branches';
 
 export type Payment = { id: string; kind: 'PAYMENT' | 'REFUND'; amount: string; method: string; reason?: string | null; originalPaymentId?: string | null; actorId?: string | null; createdAt: string };
@@ -45,12 +45,17 @@ export const can = (me: Me | undefined, permission: string) => !!me?.permissions
 export const useBranding = (enabled = true) => useQuery({ queryKey: ['branding'], queryFn: () => api<{ name: string; logo: string | null }>('/settings/branding'), staleTime: 300_000, enabled });
 // Who is signed in changes only by signing in or out (both clear the cache) or a password change
 // (the page reloads), so one fetch a minute is plenty: it used to be asked on every page.
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/auth/me'), staleTime: 60_000 });
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => fetchMe<Me>(), staleTime: 60_000 });
 export function useOrders(status = '', enabled = true) {
   const { branch } = useCurrentBranch();
   return useQuery({ queryKey: ['orders', 'list', status, branch], queryFn: () => api<Order[]>(withBranch('/orders' + (status ? '?status=' + status : ''), branch)), enabled });
 }
-export const useOrder = (id: string) => useQuery({ queryKey: ['orders', id], queryFn: () => api<OrderDetail>('/orders/' + id), enabled: !!id });
+// Fresh for a few seconds: a row touched in a list has already started it (components/item-link), and
+// opening the page should not ask again. Changes invalidate it as before.
+export const useOrder = (id: string) => useQuery({ queryKey: ['orders', id], queryFn: () => api<OrderDetail>('/orders/' + id), enabled: !!id, staleTime: 10_000 });
+/** The order's parts and photos: started together with the order on its page, not after it. */
+export const orderPartsQuery = (orderId: string) => ({ queryKey: ['parts', 'order', orderId], queryFn: () => api<{ items: unknown[] }>('/parts?orderId=' + orderId), staleTime: 10_000 });
+export const orderPhotosQuery = (orderId: string) => ({ queryKey: ['photos', orderId], queryFn: () => api<unknown[]>(`/orders/${orderId}/photos`), staleTime: 10_000 });
 export function useDashboard(enabled = true) {
   const { branch } = useCurrentBranch();
   return useQuery({ queryKey: ['dashboard', branch], queryFn: () => api<Dashboard>(withBranch('/reports/dashboard', branch)), enabled });

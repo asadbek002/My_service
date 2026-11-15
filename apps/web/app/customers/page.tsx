@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Search, Send } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -11,6 +10,7 @@ import type { Customer } from '../../lib/queries';
 import { AppShell } from '../../components/layout/app-shell';
 import { Input } from '../../components/ui/input';
 import { Empty, ErrorBox, Loading } from '../../components/ui/feedback';
+import { ItemLink } from '../../components/item-link';
 
 export default function Customers() {
   const [q, setQ] = useState('');
@@ -34,14 +34,14 @@ export default function Customers() {
           <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
             {data.map(c => (
               <li key={c.id}>
-                <Link href={`/customers/${c.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[#F3F7F6] active:bg-paper">
+                <ItemLink href={`/customers/${c.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[#F3F7F6] active:bg-paper">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-paper text-[13px] font-semibold">{initials(c)}</span>
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate font-semibold">{fullName(c)}{c.telegramChatId && <Send className="h-3.5 w-3.5 shrink-0 text-st-tamir" aria-label="Telegram ulangan" />}</p>
                     <p className="truncate text-[13px] text-mute"><span className="num font-mono text-xs">{phone(c.phone)}</span>{c.devices?.length ? ' · ' + c.devices.map(d => d.model).join(', ') : ''}</p>
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-mute" />
-                </Link>
+                </ItemLink>
               </li>
             ))}
           </ul>

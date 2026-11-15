@@ -106,8 +106,13 @@ test('refresh rotation revokes old access and token reuse revokes successor', as
   const auth = await login(a.user);
   const rotated = await request('/auth/refresh', { method: 'POST', cookie: auth.cookie });
   assert.equal(rotated.status, 200);
-  const token = (await rotated.json()).accessToken;
-  assert.equal((await request('/auth/me', { token })).status, 200);
+  const body = await rotated.json();
+  const token = body.accessToken;
+  const me = await request('/auth/me', { token });
+  assert.equal(me.status, 200);
+  // The refresh brings /auth/me along (the app opening skips a round trip): the very same answer.
+  assert.deepEqual(body.me, await me.json());
+  assert.equal(body.sessionId, undefined, 'the session id stays on the server');
   assert.equal((await request('/auth/me', auth)).status, 401);
   assert.equal((await request('/auth/refresh', { method: 'POST', cookie: auth.cookie })).status, 401);
   assert.equal((await request('/auth/me', { token })).status, 401);

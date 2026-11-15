@@ -31,7 +31,7 @@ export class AuthService implements OnModuleInit {
     const accessToken = await this.jwt.signAsync({ sub: userId, sid: sessionId }, {
       algorithm: 'HS256', issuer: 'myservice', audience: 'myservice-api', expiresIn: '15m',
     });
-    return { accessToken, refreshToken, expiresAt, expiresIn: 900 };
+    return { accessToken, refreshToken, expiresAt, expiresIn: 900, sessionId };
   }
 
   /** A typed phone in any usual form as +998…, or null when the input is a login. */
@@ -214,6 +214,25 @@ export class AuthService implements OnModuleInit {
       return this.openSession(tx, pick.id, pick.organizationId, 'AUTH_LOGIN');
     });
     return this.response(pick.id, session.token.id, session.token.refresh, session.expiresAt);
+  }
+
+  /**
+   * The signed-in user as /auth/me shows it, for a session just refreshed: the app opening gets it with
+   * its new token, instead of asking for it in a second round trip (one fewer wait on a slow network).
+   */
+  async meForSession(sessionId: string) {
+    const session = await this.db.session.findUniqueOrThrow({
+      where: { id: sessionId },
+      include: { user: { include: { branches: true, roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } } } } },
+    });
+    const user = session.user;
+    const support = session.tokenFamilyId.startsWith('support:');
+    return this.me({
+      userId: user.id, organizationId: user.organizationId, sessionId: session.id,
+      branchIds: user.branches.map(b => b.branchId),
+      permissions: [...new Set(user.roles.flatMap(r => r.role.permissions.map(p => p.permission.key)))],
+      owner: user.roles.some(r => r.role.systemKey === 'OWNER'), ...(support ? { support: true } : {}),
+    });
   }
 
   me(actor: Actor) {

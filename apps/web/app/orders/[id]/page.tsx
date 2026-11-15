@@ -1,16 +1,16 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Printer, Phone, Pencil, Share2, Undo2, Ban, ShieldCheck, Flame, Store, Truck } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { errorText } from '../../../lib/errors';
 import { COURIERS, date, dateTime, daysSince, deviceName, fullName, idempotencyKey, money, phone, PAYMENT_METHODS, som, initials } from '../../../lib/format';
 import { LATE_AFTER, Ruler, rulerKind, type RulerKind } from '../../../components/ui/ruler';
 import { OrderPhotos } from '../../../components/order-photos';
-import { can, post, useDefaults, useMe, useOrder, useOrderMutation, usePaymentMethods, type Me, type OrderDetail, type Payment } from '../../../lib/queries';
+import { can, orderPartsQuery, orderPhotosQuery, post, useDefaults, useMe, useOrder, useOrderMutation, usePaymentMethods, type Me, type OrderDetail, type Payment } from '../../../lib/queries';
 import { cn } from '../../../lib/utils';
 import { useCurrentBranch } from '../../../lib/branches';
 import { nativeShareText } from '../../../lib/native';
@@ -38,6 +38,9 @@ function OrderPage() {
   const { data: defaults } = useDefaults();
   const { data: me } = useMe();
   const { data: order, isLoading, error: loadError } = useOrder(id);
+  // Parts and photos load alongside the order (their blocks appear once it is there).
+  const qc = useQueryClient();
+  useEffect(() => { if (id) { void qc.prefetchQuery(orderPartsQuery(id)); void qc.prefetchQuery(orderPhotosQuery(id)); } }, [id, qc]);
   const [panel, setPanel] = useState<Panel>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -573,7 +576,7 @@ function History({ order }: { order: OrderDetail }) {
 
 /** Parts brought from shops for this repair: what they cost the shop and whether they are settled. */
 function OrderParts({ orderId, canAdd, canEdit, owner }: { orderId: string; canAdd: boolean; canEdit: boolean; owner: boolean }) {
-  const { data } = useQuery({ queryKey: ['parts', 'order', orderId], queryFn: () => api<{ items: SourcedPart[] }>('/parts?orderId=' + orderId) });
+  const { data } = useQuery({ ...orderPartsQuery(orderId), queryFn: () => api<{ items: SourcedPart[] }>('/parts?orderId=' + orderId) });
   const items = data?.items ?? [];
   if (!items.length && !canAdd) return null;
   const cost = items.filter(p => p.status !== 'RETURNED').reduce((s, p) => s + Number(p.cost), 0);

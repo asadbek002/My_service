@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ItemLink } from './item-link';
 import type { ReactNode } from 'react';
 
 /** Two-line list row with a right-aligned figure; a link when `href` is given. */
@@ -17,7 +17,7 @@ export function ListRow({ href, title, sub, right, rightSub }: { href?: string; 
       )}
     </>
   );
-  return <li>{href ? <Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-paper">{body}</Link> : <div className="flex items-center gap-3 px-4 py-3">{body}</div>}</li>;
+  return <li>{href ? <ItemLink href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-paper">{body}</ItemLink> : <div className="flex items-center gap-3 px-4 py-3">{body}</div>}</li>;
 }
 export function List({ children }: { children: ReactNode }) {
   return <ul className="divide-y overflow-hidden rounded-lg border bg-white">{children}</ul>;

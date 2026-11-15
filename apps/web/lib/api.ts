@@ -31,7 +31,7 @@ function getAccessToken(): string | null {
 }
 
 export function clearAccess() {
-  _accessToken = null; _expiresAt = 0;
+  _accessToken = null; _expiresAt = 0; freshMe = null;
   try { sessionStorage.removeItem('ms_at'); localStorage.removeItem('ms_signed_in'); } catch {}
 }
 
@@ -40,6 +40,8 @@ export function clearAccess() {
 // The Web Lock also serializes tabs, which share the refresh cookie: the next tab
 // runs after the cookie has been rotated and sends the new one.
 let refreshing: Promise<string | null> | null = null;
+/** Who is signed in, as the refresh answered it (the app opening needs no separate /auth/me then). */
+let freshMe: unknown = null;
 function refreshToken(): Promise<string | null> {
   refreshing ??= lockedRefresh().finally(() => { refreshing = null; });
   return refreshing;
@@ -57,8 +59,9 @@ async function doRefresh(): Promise<string | null> {
       headers: { 'Content-Type': 'application/json', Origin: window.location.origin },
     });
     if (!res.ok) return null;
-    const d = await res.json() as { accessToken: string; expiresIn: number };
+    const d = await res.json() as { accessToken: string; expiresIn: number; me?: unknown };
     setAccessToken(d.accessToken, d.expiresIn);
+    freshMe = d.me ?? null;
     return d.accessToken;
   } catch { return null; }
 }
@@ -94,6 +97,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function api<T = unknown>(path: string, init?: RequestInit): Promise<T> { return request<T>(path, init); }
+
+/**
+ * /auth/me. When the app has just opened (no token yet), the refresh that is needed anyway brings the
+ * answer along: one round trip instead of two before anything else can load.
+ */
+export async function fetchMe<T>(): Promise<T> {
+  if (!getAccessToken()) {
+    await refreshToken();
+    const me = freshMe; freshMe = null;
+    if (me) return me as T;
+  }
+  return request<T>('/auth/me');
+}
 
 export async function apiBlob(path: string, init?: RequestInit): Promise<Blob> {
   let token = getAccessToken();

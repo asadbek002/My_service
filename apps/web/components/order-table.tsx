@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Flame, Truck } from 'lucide-react';
 import { COURIERS, dateTime, daysSince, deviceName, fullName, money } from '../lib/format';
 import type { Order as OrderRow } from '../lib/queries';
@@ -9,6 +8,7 @@ import { cn } from '../lib/utils';
 import { useCurrentBranch } from '../lib/branches';
 import { StatusBadge } from './ui/status-badge';
 import { LATE_AFTER, Ruler, rulerKind } from './ui/ruler';
+import { ItemLink } from './item-link';
 
 const COLS = 'grid-cols-[9.5rem_minmax(0,1fr)_11rem_7rem_7.5rem_7rem]';
 
@@ -32,7 +32,7 @@ export function OrderTable({ orders }: { orders: Order[] }) {
           const late = kind === 'tayyor' && days > LATE_AFTER;
           return (
             <li key={o.id} className="border-b border-paper last:border-0">
-              <Link href={`/orders/${o.id}`} className={cn('grid min-h-[3.75rem] items-center transition-colors', urgentOpen(o) ? 'border-l-4 border-l-red-600 bg-red-50 hover:bg-red-100/70' : 'hover:bg-[#F3F7F6]', COLS)}>
+              <ItemLink href={`/orders/${o.id}`} className={cn('grid min-h-[3.75rem] items-center transition-colors', urgentOpen(o) ? 'border-l-4 border-l-red-600 bg-red-50 hover:bg-red-100/70' : 'hover:bg-[#F3F7F6]', COLS)}>
                 <span className="num px-4 font-mono text-xs">{o.number}</span>
                 <span className="min-w-0 px-3">
                   <span className="flex items-center gap-1.5 truncate text-sm font-semibold">
@@ -51,7 +51,7 @@ export function OrderTable({ orders }: { orders: Order[] }) {
                 <span className="px-3"><StatusBadge status={o.status} late={late} /></span>
                 <span className="num px-3 text-right font-mono text-[13px]">{Number(o.total) > 0 ? money(o.total) : '—'}</span>
                 <span className={cn('num px-4 text-right font-mono text-[13px] font-semibold', owed && 'text-amber-700')}>{owed ? money(balance) : ''}</span>
-              </Link>
+              </ItemLink>
             </li>
           );
         })}

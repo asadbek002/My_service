@@ -8,6 +8,7 @@ import { errorText } from '../lib/errors';
 import { dateTime } from '../lib/format';
 import { ErrorBox } from './ui/feedback';
 import { inIosApp, nativePhoto } from '../lib/native';
+import { orderPhotosQuery } from '../lib/queries';
 
 export const MAX_PHOTOS = 10;
 
@@ -100,7 +101,7 @@ function Thumb({ orderId, photo, onOpen }: { orderId: string; photo: Photo; onOp
 /** Order page: the intake photos, a full-screen viewer, adding more and removing one. */
 export function OrderPhotos({ orderId, canAdd, canDelete }: { orderId: string; canAdd: boolean; canDelete: boolean }) {
   const qc = useQueryClient();
-  const { data: photos } = useQuery({ queryKey: ['photos', orderId], queryFn: () => api<Photo[]>(`/orders/${orderId}/photos`) });
+  const { data: photos } = useQuery({ ...orderPhotosQuery(orderId), queryFn: () => api<Photo[]>(`/orders/${orderId}/photos`) });
   const [open, setOpen] = useState<{ url: string; id: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

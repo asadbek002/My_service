@@ -10,7 +10,7 @@ import { errorText } from '../../lib/errors';
 import { deviceName, money, dateTime, today } from '../../lib/format';
 import { can, useDashboard, useMe, useOrders } from '../../lib/queries';
 import { OrderList } from '../../components/order-card';
-import { SetupCard } from '../../components/setup-steps';
+import { SetupCard, useSetup } from '../../components/setup-steps';
 import { InstallCard } from '../../components/install-card';
 import { AppShell } from '../../components/layout/app-shell';
 import { AuthFrame } from '../../components/layout/auth-frame';
@@ -19,6 +19,7 @@ import { Input } from '../../components/ui/input';
 import { FormField } from '../../components/ui/form-field';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { Empty, ErrorBox, Loading } from '../../components/ui/feedback';
+import { ItemLink } from '../../components/item-link';
 
 export default function Dashboard() {
   const { data: me } = useMe();
@@ -93,6 +94,8 @@ function WorkHome({ firstName, canCreate, canView }: { firstName: string; canCre
 
 function MoneyHome() {
   const { data: me } = useMe();
+  // The setup checklist shows inside the dashboard; ask for it now, not once the dashboard is in.
+  useSetup();
   const { data, isLoading, error } = useDashboard(!!me && can(me, 'reports.view'));
   const count = (s: string) => data?.statuses.find(x => x.status === s)?.count ?? 0;
   const open = count('RECEIVED') + count('IN_REPAIR') + count('READY');
@@ -153,13 +156,13 @@ function MoneyHome() {
               <ul className="divide-y overflow-hidden rounded-xl border bg-white">
                 {data.recent.map(o => (
                   <li key={o.id}>
-                    <Link href={`/orders/${o.id}`} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-paper active:bg-black/[0.03]">
+                    <ItemLink href={`/orders/${o.id}`} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-paper active:bg-black/[0.03]">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{deviceName(o.device)}</p>
                         <p className="truncate text-xs text-mute">{o.customer.firstName} · <span className="num font-mono">{o.number}</span> · {dateTime(o.createdAt)}</p>
                       </div>
                       <StatusBadge status={o.status} />
-                    </Link>
+                    </ItemLink>
                   </li>
                 ))}
               </ul>

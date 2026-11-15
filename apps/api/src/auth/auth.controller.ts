@@ -34,7 +34,8 @@ export class AuthController {
   @Post('refresh') @Public() @UseGuards(LoginRateGuard) @HttpCode(200) @Header('Cache-Control', 'no-store')
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     this.origin(req);
-    return this.send(res, await this.auth.refresh(req.cookies?.myservice_refresh));
+    const result = await this.auth.refresh(req.cookies?.myservice_refresh);
+    return { ...this.send(res, result), me: await this.auth.meForSession(result.sessionId) };
   }
   @Post('logout') @AllowPasswordChange() @AllowBlocked() @HttpCode(204)
   async logout(@CurrentActor() actor: Actor, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
