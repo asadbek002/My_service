@@ -628,7 +628,7 @@ export const exact: Record<string, string> = {
   "O'z Telegram boti": "Собственный Telegram-бот",
   "O'z Telegram botimni ulasam bo'ladimi?": "Можно подключить свой Telegram-бот?",
   "O'z Telegram botingiz": "Ваш собственный Telegram-бот",
-  "O'zbek tilida": "На узбекском",
+  "O'zbek va rus tilida": "На узбекском и русском",
   "O'zgartirish": "Изменить",
   "O'zgaruvchilar:": "Переменные:",
   "O'zim ochaman": "Открою сам(а)",

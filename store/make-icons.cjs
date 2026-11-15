@@ -31,6 +31,14 @@ fs.writeFileSync('icon-full.svg', full);
     if (f !== 'icon-192.png' && f !== 'icon-512.png') img = img.flatten({ background: '#ffffff' }).removeAlpha();
     await img.png().toFile(f);
   }
+  // favicon.ico for search results (Google wants a square multiple of 48 px): one 48 px PNG inside an ICO.
+  const png48 = await sharp(Buffer.from(full), { density: 72 * 48 / 512 * 4 }).resize(48, 48).flatten({ background: '#ffffff' }).png().toBuffer();
+  const ico = Buffer.alloc(22);
+  ico.writeUInt16LE(0, 0); ico.writeUInt16LE(1, 2); ico.writeUInt16LE(1, 4);
+  ico.writeUInt8(48, 6); ico.writeUInt8(48, 7); ico.writeUInt16LE(1, 10); ico.writeUInt16LE(32, 12);
+  ico.writeUInt32LE(png48.length, 14); ico.writeUInt32LE(22, 18);
+  fs.writeFileSync('../apps/web/public/favicon.ico', Buffer.concat([ico, png48]));
+  await sharp(Buffer.from(full), { density: 72 * 96 / 512 * 4 }).resize(96, 96).flatten({ background: '#ffffff' }).png().toFile('../apps/web/public/favicon-96.png');
   // iOS app: icon and launch screen (the mark small in the middle of white; the screen crops the edges).
   const ios = '../mobile/ios/ios/App/App/Assets.xcassets/';
   fs.copyFileSync('app-store-1024.png', ios + 'AppIcon.appiconset/AppIcon-512@2x.png');

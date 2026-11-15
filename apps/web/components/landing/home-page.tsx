@@ -46,7 +46,7 @@ export function HomePage({ lang, offer }: { lang: 'uz' | 'ru'; offer: Offer | nu
               {t("Qurilmalarni qabul qiling, ta'mir jarayonini kuzating, to'lov va qarzlarni hisobga oling. Qurilma tayyor bo'lganda mijozga avtomatik SMS yoki Telegram xabar yuboriladi.")}
             </p>
             <ul className="mt-6 grid gap-2 text-[15px] text-white/85 sm:grid-cols-3 sm:gap-4">
-              {["O'zbek tilida", 'Telefon va kompyuterda', 'Bepul sinab ko‘ring'].map(x => (
+              {["O'zbek va rus tilida", 'Telefon va kompyuterda', 'Bepul sinab ko‘ring'].map(x => (
                 <li key={x} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-brand-light" strokeWidth={3} />{t(x)}</li>
               ))}
             </ul>

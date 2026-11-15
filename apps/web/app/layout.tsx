@@ -16,7 +16,12 @@ export const metadata: Metadata = {
   verification: { google: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION || undefined, yandex: process.env.NEXT_PUBLIC_YANDEX_VERIFICATION || undefined },
   description: "Ta'mirlash servisi uchun buyurtmalar, to'lovlar va hisobot",
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
+  // Search results show the site's icon: Google wants a square that is a multiple of 48 px (favicon.ico is
+  // 48 px, the PNG 96 px); browsers take the SVG.
+  icons: {
+    icon: [{ url: '/favicon.ico', sizes: '48x48' }, { url: '/favicon-96.png', sizes: '96x96', type: 'image/png' }, { url: '/icon.svg', type: 'image/svg+xml' }],
+    apple: '/apple-touch-icon.png',
+  },
   appleWebApp: { capable: true, title: 'MyService', statusBarStyle: 'default' },
   formatDetection: { telephone: false },
 };

@@ -45,6 +45,22 @@ test.describe('SEO', () => {
     expect(text).toContain('Narxi qancha?');
     const og = await request.get('/opengraph-image');
     expect(og.headers()['content-type']).toBe('image/png');
+    // The icon next to the site in search results: crawlable, square, a multiple of 48 px.
+    expect(robots).toContain('Allow: /favicon');
+    const ico = await request.get('/favicon.ico');
+    expect(ico.status()).toBe(200);
+    expect((await ico.body()).subarray(0, 4).toString('hex')).toBe('00000100');
+    expect((await request.get('/favicon-96.png')).headers()['content-type']).toBe('image/png');
+    const home = await (await request.get('/')).text();
+    expect(home).toMatch(/<link rel="icon" href="\/favicon\.ico" sizes="48x48"/);
+    expect(home).toMatch(/<link rel="icon" href="\/favicon-96\.png" sizes="96x96" type="image\/png"/);
+  });
+
+  test('the hero says the app is in Uzbek and Russian, in both languages', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText("O'zbek va rus tilida").first()).toBeVisible();
+    await page.goto('/ru');
+    await expect(page.getByText('На узбекском и русском').first()).toBeVisible();
   });
 
   test('the Russian home page switches back to Uzbek, and the app stays Russian after /ru', async ({ page }) => {
