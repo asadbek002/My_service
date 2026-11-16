@@ -14,25 +14,66 @@ import { Input } from '../../components/ui/input';
 import { MoneyInput } from '../../components/ui/money-input';
 import { Empty, ErrorBox, Loading, Notice } from '../../components/ui/feedback';
 import { List, ListRow } from '../../components/list-row';
+import { PeriodPicker } from '../../components/period-picker';
+import { periodLabel, periodQuery, preset, type Period, type PeriodKey } from '../../lib/period';
 
 type Expense = { id: string; category: string; amount: string; note: string; createdAt: string };
 const label = (c: string) => EXPENSE_CATEGORIES[c] ?? c;
 
 export default function Expenses() {
   const { data: me } = useMe();
-  const { branch } = useCurrentBranch();
-  const { data, isLoading, error } = useQuery({ queryKey: ['expenses', branch], queryFn: () => api<Expense[]>(withBranch('/expenses', branch)) });
   return (
     <AppShell title="Xarajatlar" narrow>
       <div className="space-y-4">
         {can(me, 'expenses.manage') && <ExpenseForm />}
-        {error ? <ErrorBox>{errorText(error)}</ErrorBox> : isLoading ? <Loading rows={4} /> : !data?.length ? <Empty title="Hali xarajat yozilmagan" /> : (
-          <List>
-            {data.map(e => <ListRow key={e.id} title={label(e.category)} sub={`${dateTime(e.createdAt)} · ${e.note}`} right={money(e.amount)} />)}
-          </List>
-        )}
+        <ExpenseList />
       </div>
     </AppShell>
+  );
+}
+
+/**
+ * The expenses of a period (this month by default), filtered by category: each category chip shows
+ * how much went on it, and the total is for what is shown.
+ */
+function ExpenseList() {
+  const { branch } = useCurrentBranch();
+  const [mode, setMode] = useState<PeriodKey>('month');
+  const [range, setRange] = useState<Period>(() => preset('month'));
+  const [category, setCategory] = useState('');
+  const query = periodQuery(range);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['expenses', branch, range[0], range[1]],
+    queryFn: () => api<Expense[]>(withBranch('/expenses' + (query ? '?' + query : ''), branch)),
+  });
+  const sum = (list: Expense[]) => list.reduce((s, e) => s + Number(e.amount), 0);
+  // Categories present in the period, biggest first.
+  const byCategory = Object.entries((data ?? []).reduce<Record<string, number>>((m, e) => { m[e.category] = (m[e.category] ?? 0) + Number(e.amount); return m; }, {}))
+    .sort((a, b) => b[1] - a[1]);
+  const shown = (data ?? []).filter(e => !category || e.category === category);
+  return (
+    <section className="space-y-3 rounded-lg border bg-white p-4" aria-labelledby="expense-list">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="expense-list" className="font-semibold">Xarajatlar ro&apos;yxati</h2>
+        <p className="text-sm text-mute">{periodLabel(range)}</p>
+      </div>
+      <PeriodPicker mode={mode} value={range} onChange={(m, v) => { setMode(m); setRange(v); setCategory(''); }} />
+      {error ? <ErrorBox>{errorText(error)}</ErrorBox> : isLoading || !data ? <Loading rows={4} /> : !data.length ? <Empty title="Bu davrda xarajat yo'q" /> : (<>
+        <div role="group" aria-label="Turi bo'yicha" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          <button type="button" className="chip" aria-pressed={!category} onClick={() => setCategory('')}>Hammasi · <span className="num font-mono">{money(sum(data))}</span></button>
+          {byCategory.map(([c, total]) => (
+            <button key={c} type="button" className="chip" aria-pressed={category === c} onClick={() => setCategory(category === c ? '' : c)}>{label(c)} · <span className="num font-mono">{money(total)}</span></button>
+          ))}
+        </div>
+        <p className="flex items-baseline justify-between rounded-md bg-paper px-3 py-2 text-sm">
+          <span>{category ? label(category) : 'Jami'} · {shown.length} ta</span>
+          <span className="num font-mono font-semibold">{money(sum(shown))}</span>
+        </p>
+        <List>
+          {shown.map(e => <ListRow key={e.id} title={label(e.category)} sub={`${dateTime(e.createdAt)} · ${e.note}`} right={money(e.amount)} />)}
+        </List>
+      </>)}
+    </section>
   );
 }
 
@@ -67,9 +108,10 @@ function ExpenseForm() {
   // The last result disappears as soon as the next expense is being typed.
   const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); if (state.ok || state.error) setState({}); };
   return (
-    <form onSubmit={save} className="rounded-lg border bg-white p-4" noValidate>
-      <h2 className="mb-3 font-semibold">Xarajat yozish</h2>
-      <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+    <form onSubmit={save} className="rounded-lg border bg-white p-4" noValidate aria-labelledby="expense-form">
+      <h2 id="expense-form" className="mb-1 font-semibold">Xarajat yozish</h2>
+      <p className="mb-2 text-xs text-mute">Qaysi turdagi xarajat:</p>
+      <div role="group" aria-label="Yangi xarajat turi" className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {categories.map(c => (
           <button key={c} type="button" onClick={() => edit(setCategory)(c)} aria-pressed={chosen === c}
             className="chip">{label(c)}</button>

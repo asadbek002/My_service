@@ -1,5 +1,5 @@
 import { OWNER } from '../env';
-import { apiCall, expect, newOrder, orderOf, pay, signIn, test, tokenFor, uid, uniquePhone } from './fixtures';
+import { apiCall, expect, newOrder, newService, orderOf, pay, signIn, test, tokenFor, uid, uniquePhone } from './fixtures';
 
 const num = (s: string) => new RegExp(s.replace(/ /g, '\\s'));
 let token = '';
@@ -87,12 +87,41 @@ test('lowering the price below what was already paid does not leave a negative b
 test('an expense is written down and shows in the list', async ({ page }) => {
   const note = 'Ijara ' + uid();
   await page.goto('/expenses');
-  await page.getByRole('button', { name: 'Ijara' }).click();
+  await page.getByRole('form', { name: 'Xarajat yozish' }).getByRole('button', { name: 'Ijara' }).click();
   await page.getByLabel('Summa').fill('2500000');
   await page.getByPlaceholder(/Izoh/).fill(note);
   await page.getByRole('button', { name: 'Saqlash' }).click();
   await expect(page.getByRole('status')).toContainText('Yozildi');
   await expect(page.getByText(new RegExp(note)).first()).toBeVisible();
+});
+
+test('expenses are filtered by period and by category, with the total of what is shown', async ({ page }) => {
+  const svc = await newService('Xarajat');
+  await apiCall(svc.token, '/expenses', { category: 'RENT', amount: '3000000', note: 'Ijara noyabr' });
+  await apiCall(svc.token, '/expenses', { category: 'SALARY', amount: '1500000', note: 'Maosh Aziz' });
+  await apiCall(svc.token, '/expenses', { category: 'SALARY', amount: '500000', note: 'Maosh Bek' });
+  await signIn(page, svc.login, svc.password);
+  await page.goto('/expenses');
+  const list = page.getByRole('region', { name: "Xarajatlar ro'yxati" });
+  const filter = list.getByRole('group', { name: "Turi bo'yicha" });
+  // This month, everything: three rows and the whole sum; each category chip shows its own sum.
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await expect(filter.getByRole('button', { name: /Hammasi/ })).toContainText(num('5 000 000'));
+  await expect(filter.getByRole('button', { name: /Ijara/ })).toContainText(num('3 000 000'));
+  // One category: only its rows and its total.
+  await filter.getByRole('button', { name: /Ish haqi/ }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(list.getByText('Maosh Aziz')).toBeVisible();
+  await expect(list.getByText('Ijara noyabr')).toHaveCount(0);
+  await expect(list.getByText(num('2 000 000')).first()).toBeVisible();
+  // Back to all, then last month: none of these.
+  await filter.getByRole('button', { name: /Hammasi/ }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await list.getByRole('button', { name: "O'tgan oy" }).click();
+  await expect(list.getByText("Bu davrda xarajat yo'q")).toBeVisible();
+  // The API filters too.
+  const salaries = await apiCall<unknown[]>(svc.token, '/expenses?category=SALARY');
+  expect(salaries).toHaveLength(2);
 });
 
 test("the receipt shows the customer, the device and the total; the tracking page shows the status without the customer's phone", async ({ page, browser }) => {

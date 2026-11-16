@@ -29,9 +29,15 @@ const paidOf = (payments: { kind: string; amount: Prisma.Decimal }[]) => payment
 @Controller('expenses')
 class ExpenseController {
   constructor(private readonly db: Database) {}
+  /** Expenses, newest first: of one branch, a period (from/to, ISO) and a category when given. */
   @Get() @Permissions('reports.finance')
-  list(@CurrentActor() a: Actor, @Query('branch') branch?: string) {
-    return this.db.expense.findMany({ where: { organizationId: a.organizationId, ...(branch ? { branchId: branch } : {}) }, take: 200, orderBy: { createdAt: 'desc' } });
+  list(@CurrentActor() a: Actor, @Query('branch') branch?: string, @Query('from') from?: string, @Query('to') to?: string, @Query('category') category?: string) {
+    const when = (v?: string) => { if (!v) return undefined; const d = new Date(v); if (isNaN(d.getTime())) throw new BadRequestException('Invalid date'); return d; };
+    const gte = when(from), lte = when(to);
+    return this.db.expense.findMany({
+      where: { organizationId: a.organizationId, ...(branch ? { branchId: branch } : {}), ...(category ? { category: category.slice(0, 40) } : {}), ...(gte || lte ? { createdAt: { ...(gte ? { gte } : {}), ...(lte ? { lte } : {}) } } : {}) },
+      take: 1000, orderBy: { createdAt: 'desc' },
+    });
   }
   @Post() @Permissions('expenses.manage')
   async create(@CurrentActor() a: Actor, @Body() d: ExpenseDto) {
