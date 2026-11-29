@@ -234,7 +234,7 @@ export class EskizClient implements OnModuleInit, OnModuleDestroy {
       const newToken = await this.loginToken();
       await this.cacheToken(newToken);
 
-      res = await fetch(`${eskizBase()}/message/sms/send`, {
+      const post = () => fetch(`${eskizBase()}/message/sms/send`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${newToken}`,
@@ -243,6 +243,13 @@ export class EskizClient implements OnModuleInit, OnModuleDestroy {
         signal: AbortSignal.timeout(15000),
         body: formData.toString(),
       });
+      res = await post();
+      // A token used the instant it was issued can be refused with "Token used before issued": Eskiz's
+      // servers' clocks differ by a moment. The token is fine; try again after a short wait.
+      for (let i = 0; i < 2 && res.status === 401 && /used before issued/i.test(await res.clone().text().catch(() => '')); i++) {
+        await new Promise(r => setTimeout(r, 1500 * (i + 1)));
+        res = await post();
+      }
     }
 
     if (!res.ok) {

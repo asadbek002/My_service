@@ -130,3 +130,40 @@ test('Eskiz.uz SMS Client integration: Auth, Send SMS, and Status Check', async 
     process.env = oldEnv;
   }
 });
+
+test('Eskiz: a fresh token refused with "Token used before issued" is tried again after a moment', async () => {
+  const sends = [];
+  let logins = 0, early = 0;
+  const mock = http.createServer((req, res) => {
+    let body = ''; req.on('data', c => { body += c; });
+    req.on('end', () => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/auth/login') { logins++; return res.end(JSON.stringify({ data: { token: 'fresh-' + logins } })); }
+      if (req.url === '/message/sms/send') {
+        sends.push(req.headers.authorization);
+        // The expired cached token: plain 401. The fresh one: refused once as "used before issued", then accepted.
+        if (req.headers.authorization === 'Bearer old') { res.statusCode = 401; return res.end(JSON.stringify({ message: 'Expired' })); }
+        if (early++ < 1) { res.statusCode = 401; return res.end(JSON.stringify({ message: 'Token used before issued' })); }
+        return res.end(JSON.stringify({ id: 'sms-1', status: 'waiting' }));
+      }
+      res.statusCode = 404; res.end('{}');
+    });
+  });
+  await new Promise(r => mock.listen(0, '127.0.0.1', r));
+  const old = { ...process.env };
+  Object.assign(process.env, { NODE_ENV: 'test', ESKIZ_API_URL: 'http://127.0.0.1:' + mock.address().port, SMS_API_KEY: 'a@b.uz', SMS_API_SECRET: 'x' });
+  delete process.env.ESKIZ_TEST_MODE;
+  try {
+    const { EskizClient } = require('../dist/notifications/eskiz.client.js');
+    const client = new EskizClient();
+    client.inMemoryToken = 'old'; client.inMemoryExpiry = Date.now() + 60_000;
+    const started = Date.now();
+    const result = await client.send('+998901234567', 'Kod: 123456');
+    assert.equal(result.id, 'sms-1');
+    assert.deepEqual(sends, ['Bearer old', 'Bearer fresh-1', 'Bearer fresh-1'], 'one new login, the same token tried again');
+    assert.ok(Date.now() - started >= 1400, 'waited before trying again');
+  } finally {
+    await new Promise(r => mock.close(r));
+    process.env = old;
+  }
+});
