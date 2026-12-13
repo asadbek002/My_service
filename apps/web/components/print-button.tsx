@@ -4,7 +4,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { Bluetooth, Printer, Smartphone, X } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { inIosApp, nativePrintImage } from '../lib/native';
-import { hasWebBluetooth, isAndroid, printThermal, savedPrintVia, savePrintVia, thermalError, type PrintVia } from '../lib/thermal';
+import { hasWebBluetooth, isAndroid, isIos, printThermal, savedPrintVia, savePrintVia, thermalError, type PrintVia } from '../lib/thermal';
 import { errorText } from '../lib/errors';
 
 const VIA_LABEL: Record<PrintVia, string> = { bluetooth: 'Bluetooth printer', rawbt: 'RawBT ilovasi', system: 'Tizim oynasi' };
@@ -20,7 +20,15 @@ export function PrintButton({ paperRef, paperMm, name, disabled, sticker = false
   const [via, setVia] = useState<PrintVia | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [state, setState] = useState<{ busy?: boolean; ok?: string; error?: string }>({});
-  useEffect(() => { setPhone(isAndroid() && !inIosApp()); setVia(savedPrintVia()); }, []);
+  // Android, or any browser that can reach Bluetooth (e.g. Bluefy on an iPhone, where Safari cannot).
+  const [android, setAndroid] = useState(false);
+  useEffect(() => {
+    const a = isAndroid();
+    // Computers keep the print dialog (USB and network printers).
+    setAndroid(a); setPhone((a || (isIos() && hasWebBluetooth())) && !inIosApp());
+    const saved = savedPrintVia();
+    setVia(saved === 'rawbt' && !a ? null : saved);
+  }, []);
 
   async function run(how: PrintVia | 'auto') {
     setChoosing(false);
@@ -76,10 +84,12 @@ export function PrintButton({ paperRef, paperMm, name, disabled, sticker = false
                   <span><b className="block">Bluetooth printer</b><span className="text-xs text-mute">Telefonga ulangan termoprinterga to&apos;g&apos;ridan-to&apos;g&apos;ri. Ro&apos;yxatdan printeringizni tanlaysiz.</span></span>
                 </button>
               )}
-              <button type="button" onClick={() => choose('rawbt')} className="flex items-start gap-3 rounded-xl border p-3 text-left hover:border-ink/40">
-                <Smartphone className="mt-0.5 h-5 w-5 shrink-0" />
-                <span><b className="block">RawBT ilovasi orqali</b><span className="text-xs text-mute">Har qanday Bluetooth termoprinter uchun. Play Market&apos;dan bepul «RawBT» ni o&apos;rnatib, unda printeringizni bir marta tanlang.</span></span>
-              </button>
+              {android && (
+                <button type="button" onClick={() => choose('rawbt')} className="flex items-start gap-3 rounded-xl border p-3 text-left hover:border-ink/40">
+                  <Smartphone className="mt-0.5 h-5 w-5 shrink-0" />
+                  <span><b className="block">RawBT ilovasi orqali</b><span className="text-xs text-mute">Har qanday Bluetooth termoprinter uchun. Play Market&apos;dan bepul «RawBT» ni o&apos;rnatib, unda printeringizni bir marta tanlang.</span></span>
+                </button>
+              )}
               <button type="button" onClick={() => choose('system')} className="flex items-start gap-3 rounded-xl border p-3 text-left hover:border-ink/40">
                 <Printer className="mt-0.5 h-5 w-5 shrink-0" />
                 <span><b className="block">Tizim oynasi</b><span className="text-xs text-mute">Wi-Fi printer yoki PDF ga saqlash uchun.</span></span>

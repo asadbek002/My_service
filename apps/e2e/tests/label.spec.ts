@@ -97,3 +97,43 @@ test('an Android phone prints to a Bluetooth thermal printer, or through RawBT; 
   expect([...receipt.subarray(-3)]).toEqual([0x1b, 0x64, 4]);
   await ctx.close();
 });
+
+test('an iPhone browser that can reach Bluetooth (Bluefy) offers the Bluetooth printer, not RawBT', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'one run is enough');
+  const token = await tokenFor(OWNER.login, OWNER.password);
+  const o = await newOrder(token);
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Bluefy/3.5', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const written: number[][] = [];
+  await ctx.exposeFunction('__write', (bytes: number[]) => { written.push(bytes); });
+  await ctx.addInitScript(() => {
+    const w = window as unknown as { __write: (b: number[]) => Promise<void> };
+    const ch = { properties: { write: true, writeWithoutResponse: false }, writeValue: async (d: Uint8Array) => { await w.__write(Array.from(d)); } };
+    const device = { gatt: { connected: false, connect: async () => { device.gatt.connected = true; return { getPrimaryServices: async () => [{ getCharacteristics: async () => [ch] }] }; } } };
+    Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => device } });
+  });
+  const page = await ctx.newPage();
+  await signIn(page, OWNER.login, OWNER.password);
+  await page.goto(`/orders/${o.id}/label`);
+  await page.getByRole('button', { name: 'Chop etish' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Qaysi printer' });
+  await expect(dialog.getByRole('button', { name: /RawBT/ })).toHaveCount(0);
+  await dialog.getByRole('button', { name: /Bluetooth printer/ }).click();
+  await expect(page.getByRole('status')).toContainText('Printerga yuborildi');
+  expect(written.flat().slice(0, 4)).toEqual([0x1b, 0x40, 0x1d, 0x76]);
+  await ctx.close();
+});
+
+test('a plain iPhone Safari (no Bluetooth for websites) keeps the system print dialog', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'one run is enough');
+  const token = await tokenFor(OWNER.login, OWNER.password);
+  const o = await newOrder(token);
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 } });
+  await ctx.addInitScript(() => { Object.defineProperty(navigator, 'bluetooth', { value: undefined }); delete (navigator as unknown as Record<string, unknown>).bluetooth; (window as unknown as { print: () => void }).print = () => { (window as unknown as { __printed: number }).__printed = 1; }; });
+  const page = await ctx.newPage();
+  await signIn(page, OWNER.login, OWNER.password);
+  await page.goto(`/orders/${o.id}/label`);
+  await page.getByRole('button', { name: 'Chop etish' }).click();
+  await expect(page.getByRole('dialog', { name: 'Qaysi printer' })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __printed?: number }).__printed)).toBe(1);
+  await ctx.close();
+});

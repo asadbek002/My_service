@@ -18,7 +18,9 @@ export function savedPrintVia(): PrintVia | null {
 export function savePrintVia(v: PrintVia) { try { localStorage.setItem(VIA_KEY, v); } catch { /* private storage */ } }
 
 export const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
-export const hasWebBluetooth = () => typeof navigator !== 'undefined' && 'bluetooth' in navigator;
+export const hasWebBluetooth = () => typeof navigator !== 'undefined' && typeof (navigator as unknown as { bluetooth?: { requestDevice?: unknown } }).bluetooth?.requestDevice === 'function';
+/** An iPhone or iPad browser (Safari has no Web Bluetooth; Bluefy and the like do). */
+export const isIos = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 /** Printable dots across the paper at 203 dpi: 58 mm rolls print 48 mm (384), 80 mm print 72 mm (576). */
 export function dotsFor(paperMm: number) {
