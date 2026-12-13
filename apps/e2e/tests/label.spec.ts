@@ -38,3 +38,62 @@ test('a just-taken-in order offers the label next to the receipt', async ({ page
   await expect(page.getByRole('link', { name: 'Yorliq', exact: true })).toHaveAttribute('href', `/orders/${o.id}/label`);
   await expect(page.getByRole('link', { name: 'Chek chiqarish' }).first()).toBeVisible();
 });
+
+/**
+ * A thermal printer paired with an Android phone: the print dialog cannot reach it, so the paper goes
+ * to it as an ESC/POS picture over Bluetooth LE (Web Bluetooth) or through the RawBT app.
+ * The printer and RawBT are stood in for; what they receive is checked byte by byte.
+ */
+test('an Android phone prints to a Bluetooth thermal printer, or through RawBT; the choice is remembered', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'one run is enough');
+  const token = await tokenFor(OWNER.login, OWNER.password);
+  const o = await newOrder(token);
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const written: number[][] = [], opened: string[] = [];
+  await ctx.exposeFunction('__write', (bytes: number[]) => { written.push(bytes); });
+  await ctx.exposeFunction('__open', (url: string) => { opened.push(url); });
+  await ctx.addInitScript(() => {
+    const w = window as unknown as { __write: (b: number[]) => Promise<void>; __open: (u: string) => Promise<void> };
+    const ch = { properties: { write: true, writeWithoutResponse: true }, writeValueWithoutResponse: async (d: Uint8Array) => { await w.__write(Array.from(d)); }, writeValue: async (d: Uint8Array) => { await w.__write(Array.from(d)); } };
+    const device = { name: 'Label printer', gatt: { connected: false, connect: async () => { device.gatt.connected = true; return { getPrimaryServices: async () => [{ getCharacteristics: async () => [ch] }] }; } } };
+    Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => device } });
+    (window as unknown as { __thermalTest: unknown }).__thermalTest = { open: (u: string) => { void w.__open(u); } };
+  });
+  const page = await ctx.newPage();
+  await signIn(page, OWNER.login, OWNER.password);
+  await page.goto(`/orders/${o.id}/label`);
+  await page.getByRole('radio', { name: 'Stiker 50×30' }).click();
+
+  // First time: the phone asks which printer; Bluetooth goes straight to it.
+  await page.getByRole('button', { name: 'Chop etish' }).click();
+  await page.getByRole('dialog', { name: 'Qaysi printer' }).getByRole('button', { name: /Bluetooth printer/ }).click();
+  await expect(page.getByRole('status')).toContainText('Printerga yuborildi');
+  const bytes = written.flat();
+  expect(bytes.slice(0, 2)).toEqual([0x1b, 0x40]); // initialise
+  // A raster picture 50 mm = 400 dots = 50 bytes a row; a sticker: no feed after it.
+  expect(bytes.slice(2, 8)).toEqual([0x1d, 0x76, 0x30, 0x00, 50, 0]);
+  const rows = bytes[8]! + bytes[9]! * 256;
+  expect(rows).toBeGreaterThan(100);
+  expect(bytes.some((b, i) => b === 0xff && i > 10)).toBe(true); // something black was drawn
+  expect(written.every(c => c.length <= 180)).toBe(true); // small Bluetooth writes
+
+  // The choice is remembered and can be changed: RawBT gets the same bytes as base64.
+  await page.reload();
+  await expect(page.getByText('Printer:')).toContainText('Bluetooth printer');
+  await page.getByRole('button', { name: "O'zgartirish" }).click();
+  await page.getByRole('dialog', { name: 'Qaysi printer' }).getByRole('button', { name: /RawBT/ }).click();
+  await expect.poll(() => opened.length).toBe(1);
+  expect(opened[0]).toMatch(/^intent:base64,[A-Za-z0-9+/=]+#Intent;scheme=rawbt;package=ru\.a402d\.rawbtprinter;end;$/);
+  const raw = Buffer.from(opened[0]!.slice('intent:base64,'.length, opened[0]!.indexOf('#')), 'base64');
+  expect([...raw.subarray(0, 8)]).toEqual([0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, 50, 0]);
+
+  // A receipt on a 58 mm roll: 48 bytes a row (384 dots), fed past the tear bar.
+  await page.goto(`/orders/${o.id}/print`);
+  await page.getByRole('radio', { name: '58 mm' }).click();
+  await page.getByRole('button', { name: 'Chop etish' }).click();
+  await expect.poll(() => opened.length).toBe(2);
+  const receipt = Buffer.from(opened[1]!.slice('intent:base64,'.length, opened[1]!.indexOf('#')), 'base64');
+  expect([...receipt.subarray(2, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 48, 0]);
+  expect([...receipt.subarray(-3)]).toEqual([0x1b, 0x64, 4]);
+  await ctx.close();
+});

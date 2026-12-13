@@ -3,12 +3,11 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ChevronLeft, Printer } from 'lucide-react';
-import { toPng } from 'html-to-image';
+import { ChevronLeft } from 'lucide-react';
 import { errorText } from '../../../../lib/errors';
 import { dateTime, fullName, phone } from '../../../../lib/format';
 import { useOrder } from '../../../../lib/queries';
-import { nativePrintImage } from '../../../../lib/native';
+import { PrintButton } from '../../../../components/print-button';
 import { cn } from '../../../../lib/utils';
 
 /**
@@ -21,6 +20,8 @@ const SIZES = [
   { key: '58', label: '58 mm', w: 58, h: 0 },
   { key: '80', label: '80 mm', w: 80, h: 0 },
   { key: '58x40', label: 'Stiker 58×40', w: 58, h: 40 },
+  { key: '60x40', label: 'Stiker 60×40', w: 60, h: 40 },
+  { key: '50x30', label: 'Stiker 50×30', w: 50, h: 30 },
   { key: '40x30', label: 'Stiker 40×30', w: 40, h: 30 },
 ] as const;
 type SizeKey = (typeof SIZES)[number]['key'];
@@ -41,17 +42,6 @@ function DeviceLabel() {
   const size = SIZES.find(s => s.key === sizeKey)!;
   useEffect(() => { document.title = order ? order.number + ' · yorliq' : 'Yorliq'; }, [order]);
   const paperRef = useRef<HTMLDivElement>(null);
-  const [printError, setPrintError] = useState('');
-
-  async function print() {
-    setPrintError('');
-    try {
-      // The iPhone app has no window.print: iOS's printer dialog gets the label as a picture.
-      const handled = paperRef.current && await nativePrintImage(await toPng(paperRef.current, { pixelRatio: 3, backgroundColor: '#ffffff', cacheBust: true }), (order?.number ?? 'Yorliq'));
-      if (!handled) window.print();
-    } catch (e) { setPrintError(errorText(e)); }
-  }
-
   return (
     <div className="min-h-[100dvh] bg-[#EDEDEA] print:bg-white">
       <style>{`@page { size: ${size.w}mm ${size.h ? size.h + 'mm' : 'auto'}; margin: 0; } @media print { .no-print { display: none !important; } }`}</style>
@@ -59,9 +49,7 @@ function DeviceLabel() {
         <div className="mx-auto flex h-14 max-w-lg items-center gap-2 px-4">
           <Link href={`/orders/${id}`} className="-ml-2 rounded-md p-2 hover:bg-black/[0.04]" aria-label="Orqaga"><ChevronLeft className="h-5 w-5" /></Link>
           <p className="min-w-0 flex-1 truncate font-semibold">Qurilma yorlig&apos;i</p>
-          <button onClick={() => void print()} disabled={!order} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-ink px-3 text-sm font-semibold text-white disabled:opacity-50">
-            <Printer className="h-4 w-4" /> Chop etish
-          </button>
+          <PrintButton paperRef={paperRef} paperMm={size.w} sticker={!!size.h} name={order?.number ?? 'Yorliq'} disabled={!order} />
         </div>
       </div>
 
@@ -70,7 +58,6 @@ function DeviceLabel() {
           {SIZES.map(s => <button key={s.key} type="button" role="radio" aria-checked={sizeKey === s.key} className="chip" onClick={() => choose(s.key)}>{s.label}</button>)}
         </div>
         <p className="text-xs text-mute">Qurilmaning orqasiga yopishtirish uchun. Mijozga beriladigan chek — «Chek chiqarish» da.</p>
-        {printError && <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">{printError}</p>}
       </div>
 
       {error && <p className="no-print mx-auto mt-6 max-w-sm rounded-md bg-red-50 p-3 text-sm text-red-700">{errorText(error)}</p>}

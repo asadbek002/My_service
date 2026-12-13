@@ -4,14 +4,15 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, Printer, Send, Share2 } from 'lucide-react';
+import { ChevronLeft, Send, Share2 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { api, ApiError } from '../../../../lib/api';
 import { errorText } from '../../../../lib/errors';
 import { COURIERS, date, dateTime, money, phone } from '../../../../lib/format';
 import { statusLabel } from '../../../../components/ui/status-badge';
 import { cn } from '../../../../lib/utils';
-import { nativePrintImage, nativeShareFile, nativeShareText } from '../../../../lib/native';
+import { nativeShareFile, nativeShareText } from '../../../../lib/native';
+import { PrintButton } from '../../../../components/print-button';
 
 type Receipt = {
   type: 'receipt' | 'delivery'; width: 58 | 80;
@@ -76,11 +77,6 @@ function PrintReceipt() {
     if (await nativeShareText(text).catch(() => false)) return;
     if (navigator.share) await navigator.share({ text }).catch(() => undefined); else await navigator.clipboard.writeText(text);
   }
-  /** The printer: the browser's print dialog; in the iPhone app (no window.print there) iOS's own, with the receipt as a picture. */
-  async function printReceipt() {
-    try { if (!await nativePrintImage(await image(), data?.order.number ?? 'Chek')) window.print(); }
-    catch (e) { setSendState({ error: errorText(e) }); }
-  }
   async function shareImage() {
     setSendState({ busy: true });
     try {
@@ -107,9 +103,7 @@ function PrintReceipt() {
               <button key={w} role="radio" aria-checked={paper === w} onClick={() => setWidth(w)} className={cn('rounded px-2 py-1', paper === w && 'bg-ink text-white')}>{w} mm</button>
             ))}
           </div>
-          <button onClick={() => void printReceipt()} disabled={!data} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-ink px-3 text-sm font-semibold text-white disabled:opacity-50">
-            <Printer className="h-4 w-4" /> Chop etish
-          </button>
+          <PrintButton paperRef={paperRef} paperMm={paper} name={data?.order.number ?? 'Chek'} disabled={!data} />
         </div>
       </div>
 

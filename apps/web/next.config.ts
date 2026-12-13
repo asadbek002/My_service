@@ -35,8 +35,8 @@ const nextConfig: NextConfig = {
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        // The camera is used for intake photos; nothing else is asked for.
-        { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' },
+        // The camera for intake photos and Bluetooth for a thermal printer paired with the phone; nothing else.
+        { key: 'Permissions-Policy', value: 'camera=(self), bluetooth=(self), microphone=(), geolocation=(), payment=()' },
       ],
     }];
   },
