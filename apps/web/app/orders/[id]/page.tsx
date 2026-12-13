@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
-import { Printer, Phone, Pencil, Share2, Undo2, Ban, ShieldCheck, Flame, Store, Truck } from 'lucide-react';
+import { Printer, Phone, Pencil, Share2, Undo2, Ban, ShieldCheck, Flame, Store, Truck, Tag } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { errorText } from '../../../lib/errors';
@@ -71,15 +71,24 @@ function OrderPage() {
 
   return (
     <AppShell title={order.number} back="/orders" narrow action={
-      <Link href={`/orders/${id}/print${order.status === 'DELIVERED' ? '?type=delivery' : ''}`} className="flex h-10 w-10 items-center justify-center rounded-full text-ink hover:bg-black/[0.05]" aria-label="Chek chiqarish" title="Chek chiqarish">
-        <Printer className="h-5 w-5" />
-      </Link>
+      <div className="flex items-center">
+        {/* A label for the back of the device: whose it is and what is wrong. */}
+        <Link href={`/orders/${id}/label`} className="flex h-10 w-10 items-center justify-center rounded-full text-ink hover:bg-black/[0.05]" aria-label="Yorliq chiqarish" title="Qurilmaga yorliq">
+          <Tag className="h-5 w-5" />
+        </Link>
+        <Link href={`/orders/${id}/print${order.status === 'DELIVERED' ? '?type=delivery' : ''}`} className="flex h-10 w-10 items-center justify-center rounded-full text-ink hover:bg-black/[0.05]" aria-label="Chek chiqarish" title="Chek chiqarish">
+          <Printer className="h-5 w-5" />
+        </Link>
+      </div>
     }>
       <div className="space-y-4">
         {justCreated && (
           <div className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-medium text-emerald-900">Qurilma qabul qilindi. Mijozga chek bering.</p>
-            <Button asChild variant="success" size="sm"><Link href={`/orders/${id}/print`}><Printer className="h-4 w-4" /> Chek chiqarish</Link></Button>
+            <p className="text-sm font-medium text-emerald-900">Qurilma qabul qilindi. Mijozga chek bering, qurilmaga yorliq yopishtiring.</p>
+            <div className="flex gap-2">
+              <Button asChild variant="secondary" size="sm"><Link href={`/orders/${id}/label`}><Tag className="h-4 w-4" /> Yorliq</Link></Button>
+              <Button asChild variant="success" size="sm"><Link href={`/orders/${id}/print`}><Printer className="h-4 w-4" /> Chek chiqarish</Link></Button>
+            </div>
           </div>
         )}
 
