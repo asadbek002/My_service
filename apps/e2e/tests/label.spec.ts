@@ -137,3 +137,41 @@ test('a plain iPhone Safari (no Bluetooth for websites) keeps the system print d
   await expect.poll(() => page.evaluate(() => (window as unknown as { __printed?: number }).__printed)).toBe(1);
   await ctx.close();
 });
+
+test('an Android phone picks the Bluetooth printer once; after a reload it prints without the device list', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone', 'one run is enough');
+  const token = await tokenFor(OWNER.login, OWNER.password);
+  const o = await newOrder(token);
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  let picks = 0, writes = 0;
+  await ctx.exposeFunction('__pick', () => { picks++; });
+  await ctx.exposeFunction('__write', () => { writes++; });
+  await ctx.addInitScript(() => {
+    const w = window as unknown as { __pick: () => Promise<void>; __write: () => Promise<void> };
+    const ch = { properties: { write: true, writeWithoutResponse: false }, writeValue: async () => { await w.__write(); } };
+    const device = { id: 'printer-1', gatt: { connected: false, connect: async () => ({ getPrimaryServices: async () => [{ getCharacteristics: async () => [ch] }] }) } };
+    // Like Chrome: a device picked once is handed back by getDevices on later visits.
+    Object.defineProperty(navigator, 'bluetooth', { value: {
+      requestDevice: async () => { await w.__pick(); return device; },
+      getDevices: async () => (localStorage.getItem('ms_bt_printer') ? [device] : []),
+    } });
+  });
+  const page = await ctx.newPage();
+  await signIn(page, OWNER.login, OWNER.password);
+  await page.goto(`/orders/${o.id}/label`);
+  await page.getByRole('button', { name: 'Chop etish' }).click();
+  await page.getByRole('dialog', { name: 'Qaysi printer' }).getByRole('button', { name: /Bluetooth printer/ }).click();
+  await expect(page.getByRole('status')).toContainText('Printerga yuborildi');
+  expect(picks).toBe(1);
+  await page.reload();
+  const before = writes;
+  await page.getByRole('button', { name: 'Chop etish' }).click();
+  await expect(page.getByRole('status')).toContainText('Printerga yuborildi');
+  expect(picks, 'no device list the second time').toBe(1);
+  expect(writes).toBeGreaterThan(before);
+  // "O'zgartirish" forgets it: the list comes back.
+  await page.getByRole('button', { name: "O'zgartirish" }).click();
+  await page.getByRole('dialog', { name: 'Qaysi printer' }).getByRole('button', { name: /Bluetooth printer/ }).click();
+  await expect.poll(() => picks).toBe(2);
+  await ctx.close();
+});

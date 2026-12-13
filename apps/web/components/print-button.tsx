@@ -4,7 +4,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { Bluetooth, Printer, Smartphone, X } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { inIosApp, nativePrintImage } from '../lib/native';
-import { hasWebBluetooth, isAndroid, isIos, printThermal, savedPrintVia, savePrintVia, thermalError, type PrintVia } from '../lib/thermal';
+import { forgetPrinter, hasWebBluetooth, isAndroid, isIos, printThermal, savedPrintVia, savePrintVia, thermalError, type PrintVia } from '../lib/thermal';
 import { errorText } from '../lib/errors';
 
 const VIA_LABEL: Record<PrintVia, string> = { bluetooth: 'Bluetooth printer', rawbt: 'RawBT ilovasi', system: 'Tizim oynasi' };
@@ -65,7 +65,7 @@ export function PrintButton({ paperRef, paperMm, name, disabled, sticker = false
           {state.ok && <p role="status" className="mb-2 rounded-md bg-emerald-50 p-2 text-emerald-800">{state.ok}</p>}
           <p className="flex items-center justify-between gap-2 text-mute">
             <span>Printer: <b className="text-ink">{via ? VIA_LABEL[via] : '—'}</b></span>
-            <button type="button" className="font-semibold text-ink underline" onClick={() => setChoosing(true)}>O&apos;zgartirish</button>
+            <button type="button" className="font-semibold text-ink underline" onClick={() => { forgetPrinter(); setChoosing(true); }}>O&apos;zgartirish</button>
           </p>
         </div>
       )}

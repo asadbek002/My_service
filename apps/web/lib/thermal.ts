@@ -75,25 +75,60 @@ const PRINTER_SERVICES = [
   'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
 ];
 type Characteristic = { properties: { write: boolean; writeWithoutResponse: boolean }; writeValueWithoutResponse?: (d: Uint8Array) => Promise<void>; writeValue: (d: Uint8Array) => Promise<void> };
-type Device = { name?: string; gatt?: { connected: boolean; connect: () => Promise<{ getPrimaryServices: () => Promise<{ getCharacteristics: () => Promise<Characteristic[]> }[]> }> } };
+type Device = { id?: string; name?: string; watchAdvertisements?: (o?: object) => Promise<void>; gatt?: { connected: boolean; connect: () => Promise<{ getPrimaryServices: () => Promise<{ getCharacteristics: () => Promise<Characteristic[]> }[]> }> } };
 let printer: { device: Device; ch: Characteristic } | null = null;
 
 /** Test hook: the end-to-end tests stand in for the printer and for opening RawBT. */
 type TestHooks = { open?: (url: string) => void };
 const hooks = () => (typeof window !== 'undefined' ? (window as unknown as { __thermalTest?: TestHooks }).__thermalTest : undefined) ?? {};
 
-async function connect(): Promise<{ device: Device; ch: Characteristic }> {
-  if (printer?.device.gatt?.connected) return printer;
-  const bt = (navigator as unknown as { bluetooth: { requestDevice: (o: object) => Promise<Device> } }).bluetooth;
-  // The phone shows its list of nearby devices; the shop picks the printer (once per visit).
-  const device = printer?.device ?? await bt.requestDevice({ acceptAllDevices: true, optionalServices: PRINTER_SERVICES });
+const DEVICE_KEY = 'ms_bt_printer';
+type Bt = { requestDevice: (o: object) => Promise<Device>; getDevices?: () => Promise<Device[]> };
+
+/**
+ * The printer picked before, without the device list: Chrome remembers the permission and hands the
+ * device back (getDevices). Where it cannot (older Chrome), or the printer is not around, null.
+ */
+async function rememberedPrinter(bt: Bt): Promise<Device | null> {
+  let id: string | null = null;
+  try { id = localStorage.getItem(DEVICE_KEY); } catch { /* private storage */ }
+  if (!id || typeof bt.getDevices !== 'function') return null;
+  const device = (await bt.getDevices().catch(() => [] as Device[])).find(d => d.id === id);
+  if (!device) return null;
+  // A device from getDevices may need to be seen advertising once before it can be connected.
+  await Promise.race([device.watchAdvertisements?.().catch(() => undefined), new Promise(r => setTimeout(r, 1500))]);
+  return device;
+}
+
+async function writable(device: Device) {
   const server = await device.gatt!.connect();
   for (const service of await server.getPrimaryServices().catch(() => [])) {
     for (const ch of await service.getCharacteristics().catch(() => [])) {
-      if (ch.properties.writeWithoutResponse || ch.properties.write) { printer = { device, ch }; return printer; }
+      if (ch.properties.writeWithoutResponse || ch.properties.write) return ch;
     }
   }
   throw new Error('PRINTER_NOT_WRITABLE');
+}
+
+async function connect(): Promise<{ device: Device; ch: Characteristic }> {
+  if (printer?.device.gatt?.connected) return printer;
+  const bt = (navigator as unknown as { bluetooth: Bt }).bluetooth;
+  // The same printer as last time, straight away (this visit, or remembered by the phone's Chrome).
+  for (const known of [printer?.device, await rememberedPrinter(bt)]) {
+    if (!known) continue;
+    try { printer = { device: known, ch: await writable(known) }; return printer; } catch { /* out of reach: pick again */ }
+  }
+  // Otherwise the phone shows its list of nearby devices and the shop picks the printer, once.
+  const device = await bt.requestDevice({ acceptAllDevices: true, optionalServices: PRINTER_SERVICES });
+  printer = { device, ch: await writable(device) };
+  try { if (device.id) localStorage.setItem(DEVICE_KEY, device.id); } catch { /* private storage */ }
+  return printer;
+}
+
+/** Forget the printer (another one is to be picked). */
+export function forgetPrinter() {
+  printer = null;
+  try { localStorage.removeItem(DEVICE_KEY); } catch { /* private storage */ }
 }
 
 /** Straight to a Bluetooth LE printer, in small pieces (BLE takes ~20–180 bytes a write). */
